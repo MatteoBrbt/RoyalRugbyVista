@@ -17,8 +17,9 @@ h2{font:700 1.5rem "Barlow Condensed",sans-serif;margin:34px 0 6px;color:var(--p
 header{display:flex;align-items:center;gap:10px;margin-bottom:18px;font:700 1.5rem "Barlow Condensed",sans-serif}
 #go{justify-content:center;background:var(--red);border-color:var(--red);color:#fff;margin-top:22px;font-size:1.3rem}
 button:disabled{opacity:.4}
-#game button{justify-content:center}svg.f{display:block;width:100%;max-height:52vh;background:#1d5c38;border-radius:6px}#cd{position:absolute;top:8px;right:8px;width:52px;height:52px;background:var(--red);font:700 2rem/52px sans-serif;text-align:center}[hidden]{display:none!important}
+#game button{justify-content:center}svg.f{display:block;width:100%;max-height:48vh;background:#1d5c38;border-radius:6px}#cd{position:absolute;top:8px;right:8px;width:52px;height:52px;background:var(--red);font:700 2rem/52px sans-serif;text-align:center}[hidden]{display:none!important}
 small{display:block;text-align:center;color:var(--soft);margin-top:18px}
+.row{display:flex;gap:6px}#game .row button{flex:1;min-width:0;margin-top:6px;min-height:48px;padding:4px;font-size:.85rem;line-height:1.15;text-align:center}
 </style></head><body><main>
 <header><svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#1f4bb8"/><path d="M48 0V38Q48 48 38 48H0Z" fill="#c8102e"/><ellipse cx="24" cy="24" rx="19" ry="12" transform="rotate(-35 24 24)" fill="#08090d" stroke="#ff6fae" stroke-width="2.5"/><path d="M17 29L31 19M20 23l4 6M25 20l4 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>2RV</header>
 <h1>Royal<br>Rugby Vista</h1>
@@ -27,7 +28,7 @@ small{display:block;text-align:center;color:var(--soft);margin-top:18px}
 <button aria-pressed="false">Pro D2 <span>Jeu plus rapide</span></button>
 <button aria-pressed="false">Top 14 <span>5 s pour analyser</span></button>
 <button id="go" disabled>Choisissez un niveau</button>
-<section id="game" hidden><div style="position:relative"><svg class="f" id="f" viewBox="0 0 20 24"></svg><div id="cd" hidden></div></div><p id="ctx" style="white-space:pre-line"></p><div id="bar" style="display:flex;gap:2px;font-size:.8rem;text-align:center"></div><p id="msg" style="white-space:pre-line"></p><div id="act"></div></section>
+<section id="game" hidden><div style="position:relative"><svg class="f" id="f" viewBox="0 0 20 24"></svg><div id="cd" hidden></div></div><p id="ctx" style="white-space:pre-line"></p><p id="msg" style="white-space:pre-line"></p><div id="act"></div><div id="bar" style="margin-top:10px;display:flex;gap:2px;font-size:.68rem;line-height:1.2;text-align:center"></div></section>
 <small id="n">Les mêmes cinq situations pour tous, chaque jour</small>
 <h2>Comment jouer</h2>
 <ul>
@@ -55,31 +56,50 @@ levels.forEach((b,k)=>{
  b.onclick=()=>{lvl=k;levels.forEach(x=>x.setAttribute("aria-pressed",x==b));go.disabled=false;go.textContent=today[k]?.length>=5?"Voir mon score":today[k]?"Reprendre":"Jouer"};
 });
 go.onclick=()=>{res=today[lvl]||[];levels.forEach(b=>b.hidden=true);go.hidden=true;$("game").hidden=false;res.length<5?prepare():score()};
-function button(label,fn){const b=document.createElement("button");b.textContent=label;b.onclick=fn;$("act").append(b);return b}
+function button(label,fn,box=$("act")){const b=document.createElement("button");b.textContent=label;b.onclick=fn;box.append(b);return b}
+function row(){const d=document.createElement("div");d.className="row";$("act").append(d);return d}
+// terrain: m = mètres depuis ton en-but ; largeur 20 unités = 70 m (5 m = 1.43, 15 m = 4.29)
+function lines(){
+ const my=s.a[s.moi][1];
+ const line=(y,w,dash="")=>`<path d="M0 ${y}H20" stroke="#fff" stroke-opacity=".75" stroke-width="${w}" stroke-dasharray="${dash}"/>`;
+ let out='<path d="M.08 0V24M19.92 0V24" stroke="#fff" stroke-width=".16"/>'
+  +[1.43,4.29,15.71,18.57].map(x=>`<path d="M${x} 0V24" stroke="#fff" stroke-opacity=".45" stroke-width=".1" stroke-dasharray=".8 1.6"/>`).join("");
+ for(const [m,w,dash,n] of [[0,.24],[5,.1,".6 .9"],[22,.16,"","22"],[40,.12,".9 .6"],[50,.24,"","50"],[60,.12,".9 .6"],[78,.16,"","22"],[95,.1,".6 .9"],[100,.24]]){
+  const y=my-(m-s.z);
+  if(m==0&&y<24) out+=`<rect y="${y}" width="20" height="${24-y}" fill="#0004"/>`;
+  if(m==100&&y>0) out+=`<rect width="20" height="${y}" fill="#0004"/>`;
+  if(y<-2||y>26) continue;
+  out+=line(y,w,dash);
+  // un chiffre de chaque côté de la ligne, lisible depuis la touche
+  if(n) for(const [x,r] of [[2.85,90],[17.15,-90]]) out+=`<g transform="translate(${x} ${y}) rotate(${r})" font-size="1.8" font-weight="700" text-anchor="middle" fill="#fff" fill-opacity=".65"><text x="-.8" y=".65">${n[0]}</text><text x=".8" y=".65">${n[1]}</text></g>`;
+ }
+ return out;
+}
 function draw(){
  const X=x=>s.m?20-x:x;
  const dot=(x,y,c,n="")=>`<circle cx="${X(x)}" cy="${y}" r=".85" fill="${c}"/><text x="${X(x)}" y="${y+.35}" font-size="1" font-weight="700" text-anchor="middle" fill="#fff">${n}</text>`;
  let deco="",[sx,sy]=s.src;
  if(s.k=="ruck"||s.k=="melee") for(let i=0;i<(s.k=="ruck"?4:8);i++) deco+=dot(sx-2+(i%4)*.9,sy-1.6+(s.k=="ruck"?i%2*.5:(i>3)*1.5),(s.k=="ruck"?i%2:i<4)?"#777":"#3b5bb5");
  if(s.k=="touche") for(let i=0;i<5;i++) deco+=dot(1+i*.9,17.2,"#777")+dot(1+i*.9,19,"#3b5bb5");
- $("f").innerHTML='<path d="M0 3H20" stroke="#fff" stroke-width=".2"/><path d="M0 12H20M0 23H20" stroke="#fff5" stroke-width=".08"/>'+deco+P.map(p=>dot(p.x,p.y,p.d?"#c8102e":"#1f4bb8",p.n)).join("")+(s.z==null?"":`<g transform="translate(.3 3.4)"><rect width="3.2" height="6" fill="#0008" stroke="#fff" stroke-width=".08"/>`+[[1.32,"22"],[3,"50"],[4.68,"22"]].map(([y,l])=>`<path d="M0 ${y}H3.2" stroke="#fff9" stroke-width=".05"/><text x="3.35" y="${y+.25}" font-size=".65" fill="#fff">${l}</text>`).join("")+`<circle cx="${.2+X(s.src[0])*.14}" cy="${6-s.z*.06}" r=".28" fill="#ff6fae"/></g>`)+`<ellipse cx="${X(ball.x)+.8}" cy="${ball.y}" rx=".35" ry=".55" fill="#f4d58d"/>`;
+ $("f").innerHTML=lines()+deco+P.map(p=>dot(p.x,p.y,p.d?"#c8102e":"#1f4bb8",p.n)).join("")+`<ellipse cx="${X(ball.x)+.8}" cy="${ball.y}" rx=".35" ry=".55" fill="#f4d58d"/>`;
 }
 function prepare(){
- s=bag[res.length];
+ s=bag[res.length];if(s.z==null) s.z=[30,35,45,55,65][s.c.length%5];
  P=[...Object.entries(s.a).map(([n,[x,y,tx,ty]])=>({n,x,y,tx,ty})),...Object.entries(s.d).map(([n,[x,y,tx,ty,v]])=>({n,x,y,tx,ty,v,d:1}))];
  ball={x:s.src[0],y:s.src[1]};t=0;choice=null;hint=false;draw();
- $("act").innerHTML="";$("ctx").textContent=s.c+"\n"+s.p+(s.z==null?"":"\nPosition : à "+s.z+" m de ton en-but (point rose).");
- const [an,av,bn,bv]=s.pr;$("bar").innerHTML=[[an,av,"var(--red)"],[bn,bv,"var(--blue)"]].map(([n,v,c])=>`<div style="flex:${v} 1 0;min-width:30%;background:${c};padding:4px;border-radius:4px">${n} ${v} %</div>`).join("");
+ $("act").innerHTML="";$("ctx").textContent=s.c+"\n"+s.p+"\nPosition : à "+s.z+" m de ton en-but.";
+ const [an,av,bn,bv]=s.pr;$("bar").innerHTML=[[an,av,"var(--red)"],[bn,bv,"var(--blue)"]].map(([n,v,c])=>`<div style="flex:${v} 1 0;min-width:30%;background:${c};padding:1px 3px;border-radius:3px">${n} ${v} %</div>`).join("");
  $("msg").textContent=`Action ${res.length+1}/5. Tu es le ${s.moi}.`;
- const launch=button("Lancer",start);
- const h=button("Indice (−25)",()=>{hint=true;h.disabled=true;$("msg").textContent=s.h});
- s.o.forEach(o=>{const b=button(o[0],()=>decide(o));b.disabled=true;b.className="opt"});
+ const ctl=row();button("Lancer",start,ctl);
+ const h=button("Indice (−25)",()=>{hint=true;h.disabled=true;$("msg").textContent=s.h},ctl);
+ const opts=row();opts.id="opts";
+ s.o.forEach(o=>{button(o[0],()=>decide(o),opts).disabled=true});
  if(lvl==2){let n=5;const tick=()=>{if(n==0) return start();$("cd").hidden=false;$("cd").textContent=n--};tick();timer=setInterval(tick,1000)}
 }
 // une action lancée compte, même si l’on quitte la page
 function reserve(){today[lvl]=[...res,0];save()}
 function start(){
- clearInterval(timer);$("cd").hidden=true;reserve();[...$("act").children].forEach(b=>b.className=="opt"?b.disabled=false:b.remove());
+ clearInterval(timer);$("cd").hidden=true;reserve();$("act").firstChild.remove();[...$("opts").children].forEach(b=>b.disabled=false);
  last=performance.now();requestAnimationFrame(frame);
 }
 const toward=(p,x,y,m)=>{const d=Math.hypot(x-p.x,y-p.y),k=d>m?m/d:1;p.x+=(x-p.x)*k;p.y+=(y-p.y)*k;return d<=m};
